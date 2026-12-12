@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { serializeData } from "@meshsdk/core";
+import { settingsDatumToData } from "@contracts-library/meshjs";
+
+import {
+  accountScripts,
+  type AccountDeployment,
+  complianceSettingsData,
+  type CompliancePolicy,
+  decodePolicySettings,
+  precheck,
+} from "./accounts.js";
+import { hasBundledBlueprint } from "./blueprint.js";
+
+// Offline: datum encoding, script derivation and the precheck are pure.
+const ZERO = "00".repeat(32);
+const KEY = "ab".repeat(28);
+const policy: CompliancePolicy = {
+  paused: false,
+  operators: [KEY],
+  feeLovelace: 2_000_000n,
+  travelRuleThreshold: 20_000_000n,
+  institutionId: "cd".repeat(32),
+};
+const deployment: AccountDeployment = {
+  policySettings: { seedUtxo: { txHash: ZERO, outputIndex: 0 }, authKeyHash: KEY, applyDelay: 0 },
+  walletSettings: { seedUtxo: { txHash: ZERO, outputIndex: 1 }, authKeyHash: KEY, applyDelay: 0 },
+  wallet: { seedUtxo: { txHash: ZERO, outputIndex: 2 }, adminKeyHash: KEY },
+  spendingLimit: 50_000_000,
+};
+
+describe("compliance policy datum", () => {
+  it("round-trips through the Settings datum", () => {
+    const cbor = serializeData(
+      settingsDatumToData({ current: complianceSettingsData(policy), next: null, nextApply: null }),
+    );
+    expect(decodePolicySettings(cbor).state).toEqual({ policy, pending: null });
+  });
+
+  it("decodes a pending proposal", () => {
+    const paused = { ...policy, paused: true };
+    const cbor = serializeData(
+      settingsDatumToData({
+        current: complianceSettingsData(policy),
+        next: complianceSettingsData(paused),
+        nextApply: 123,
+      }),
+    );
+    expect(decodePolicySettings(cbor).state.pending).toEqual({ policy: paused, applyAfter: 123 });
+  });
+});
+
+describe("precheck mirrors the validator rules", () => {
+  const req = { lovelace: 5_000_000n, operatorKeyHash: KEY };
+  it("approves a small payment", () => expect(precheck(policy, 50_000_000, req)).toEqual({ ok: true }));
+  it("refuses when paused", () =>
+    expect(precheck({ ...policy, paused: true }, 50_000_000, req)).toMatchObject({ reason: "paused" }));
+  it("refuses an unaccredited operator", () =>
+    expect(precheck(policy, 50_000_000, { ...req, operatorKeyHash: "ee".repeat(28) })).toMatchObject({
+      reason: "operator_not_accredited",
+    }));
+  it("needs a commitment above the threshold", () =>
+    expect(precheck(policy, 50_000_000, { ...req, lovelace: 30_000_000n })).toMatchObject({
+      reason: "travel_rule_commitment_required",
+    }));
+  it("refuses over the budget (fee included)", () =>
+    expect(precheck(policy, 50_000_000, { ...req, lovelace: 48_000_000n, commitment: ZERO })).toMatchObject({
+      reason: "over_budget",
+    }));
+});
+
+describe.skipIf(!hasBundledBlueprint())("account scripts", () => {
+  it("derive deterministically and list both spenders", () => {
+    const a = accountScripts(deployment, 0);
+    const b = accountScripts(deployment, 0);
+    expect(a.gateHash).toBe(b.gateHash);
+    expect(a.datum.spenders.map((s) => s.scriptHash)).toEqual([a.gateHash, a.limitHash]);
+    expect(a.walletAddress.startsWith("addr_test1")).toBe(true);
+  });
+  it("bind the gate to its wallet", () => {
+    const other = accountScripts({ ...deployment, wallet: { ...deployment.wallet, seedUtxo: { txHash: ZERO, outputIndex: 9 } } }, 0);
+    expect(other.gateHash).not.toBe(accountScripts(deployment, 0).gateHash);
+  });
+});

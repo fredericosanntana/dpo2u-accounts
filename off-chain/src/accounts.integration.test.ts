@@ -12,7 +12,7 @@ import {
   DPO2UAccounts,
   keyHashOf,
 } from "./accounts.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 
 // End-to-end test of DPO2U Accounts on a local Yaci devnet:

@@ -1,12 +1,8 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
+// Library entry point: framework-agnostic, safe for a browser bundle.
 //
-//   import { GiftCardContract, ProtocolSettings } from "dpo2u-accounts-off-chain";
+//   import { Account, DPO2UAccounts } from "dpo2u-accounts-off-chain";
 //
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables, persisting the Settings deployment) live behind the
-// "dpo2u-accounts-off-chain/node" subpath so they never reach a browser
-// bundle.
-export * from "./contract.js";
-export * from "./settings.js";
+// Node-only helpers (env, wallet from mnemonic, deployment file) live behind
+// the "dpo2u-accounts-off-chain/node" subpath.
+export * from "./blueprint.js";
 export * from "./accounts.js";

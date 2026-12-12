@@ -41,9 +41,7 @@ import {
   walletSpendParts,
 } from "@contracts-library/meshjs";
 
-import { bundledBlueprint } from "./blueprint.generated.js";
-import { findValidator, type GiftCardProvider } from "./contract.js";
-import { chainTime, PROPOSE_TTL_MS } from "./settings.js";
+import { bundledBlueprint, type ChainProvider, findValidator } from "./blueprint.js";
 
 // DPO2U Accounts: business smart accounts with a compliance operator.
 //
@@ -65,6 +63,24 @@ import { chainTime, PROPOSE_TTL_MS } from "./settings.js";
 // Rule payload stays off chain, committed to by a salted 32-byte hash.
 //
 // Like ./contract.ts, this module has no Node-only dependencies.
+
+/**
+ * How long a propose transaction stays valid. It must outlast block production
+ * (about 20 s on public networks) plus submission; apply waits for it to end.
+ */
+export const PROPOSE_TTL_MS = 180_000;
+
+/** The chain's "now": the latest block's time (POSIX ms). */
+export async function chainTime(fetcher: IFetcher): Promise<number> {
+  try {
+    const block = await fetcher.get("blocks/latest"); // Blockfrost-style APIs
+    if (Number.isFinite(Number(block?.time))) return Number(block.time) * 1000;
+  } catch {
+    // not a Blockfrost-style API
+  }
+  const tip = await fetcher.get("tip"); // Koios
+  return Number((Array.isArray(tip) ? tip[0] : tip).block_time) * 1000;
+}
 
 export const ACCOUNT_TOKEN_NAME = "44504f3255"; // hex "DPO2U"
 
@@ -304,7 +320,7 @@ export function precheck(
 }
 
 export type AccountsInput = {
-  provider: GiftCardProvider;
+  provider: ChainProvider;
   /** Pays fees, gets the change, and signs (the institution or its agent). */
   wallet: TxWallet;
   network: NetworkInput;
