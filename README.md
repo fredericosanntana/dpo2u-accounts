@@ -60,7 +60,8 @@ IOG's [contracts-library](https://github.com/input-output-hk/contracts-library)
   ([`off-chain/src/cli.ts`](off-chain/src/cli.ts)).
 - **Frontend** ([`frontend/`](frontend/)): a live dashboard of the preprod account:
   balance, policy, a verdict simulator that runs the validator rules in the
-  browser, recent transactions, CIP-30 deposits.
+  browser, recent transactions, CIP-30 deposits, and operator approvals through
+  GameChanger Wallet links.
 - **Spec** ([`spec/compliance-accounts.md`](spec/compliance-accounts.md)):
   actors, assets, rules, transactions, invariants, threat model.
 
@@ -140,6 +141,23 @@ just -f off-chain/Justfile pause                  # institution stops all spendi
 just -f off-chain/Justfile status
 ```
 
+### Operator approval from a GameChanger link
+
+The operator does not need a browser extension or a server. The agent
+half-signs the payment and gets a [GameChanger Wallet](https://gamechanger.finance)
+link; the operator opens it, the wallet adds the operator signature and submits.
+
+```bash
+just -f off-chain/Justfile add-operator <gamechanger-address>   # institution accredits it
+just -f off-chain/Justfile pay <address> 5 --gamechanger <gamechanger-address>
+# -> off-chain/pending/<tx>.json and a link; the dashboard lists it with an
+#    "Approve in GameChanger" button, or paste any half-signed CBOR there
+```
+
+The link carries a GCScript (`signTxs` on the half-signed transaction, then
+`submitTxs`). The half-sign then co-sign path is covered on the devnet with a
+second wallet standing in for GameChanger.
+
 With a local devnet (`just -f devnet/Justfile dev`), the same commands run on
 it and the institution is funded from the faucet.
 
@@ -175,8 +193,7 @@ during the hackathon**, starting from the cardano-init scaffold in the first
 commit. No code was imported from DPO2U's other projects. Cardano-specific
 pieces come from IOG's contracts-library, used unchanged as dependencies.
 
-Roadmap: per-period budgets, operator approvals through GameChanger links,
-vLEI verification of the institution through the Cardano Foundation's Veridian,
+Roadmap: per-period budgets, vLEI verification of the institution through the Cardano Foundation's Veridian,
 and signed verdicts from privacy-preserving compliance checks.
 
 ## Repository layout

@@ -1,5 +1,11 @@
 import { BrowserWallet } from "@meshsdk/core";
-import { Account, type PolicyState, precheck, type Verdict } from "dpo2u-accounts-off-chain";
+import {
+  Account,
+  operatorApprovalUrl,
+  type PolicyState,
+  precheck,
+  type Verdict,
+} from "dpo2u-accounts-off-chain";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ada, DEPLOYMENT, explorer, NETWORK, provider, providerConfigured, readAccount } from "./chain";
@@ -180,6 +186,8 @@ export function App() {
 
         {account && <Deposit account={account} onDone={refresh} />}
 
+        <Approvals />
+
         <section className="card wide">
           <h2>On-chain artifacts (preprod)</h2>
           {s && (
@@ -322,6 +330,69 @@ function Deposit({ account, onDone }: { account: Account; onDone: () => void }) 
         </div>
       )}
       {status && <p className="mono small">{status}</p>}
+    </section>
+  );
+}
+
+type Pending = {
+  txHash: string;
+  summary: string;
+  operatorAddress: string;
+  createdAt: string;
+  gamechangerUrl: string;
+};
+
+// Payments the agent half-signed with `pay … --gamechanger <operator>`.
+const PENDING = Object.values(
+  import.meta.glob("../../off-chain/pending/*.json", { eager: true, import: "default" }),
+) as Pending[];
+
+function Approvals() {
+  const [cbor, setCbor] = useState("");
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const makeLink = async () => {
+    try {
+      setError(null);
+      const tx = cbor.trim();
+      if (!/^[0-9a-f]+$/i.test(tx)) throw new Error("Paste the transaction CBOR as hex");
+      setUrl(await operatorApprovalUrl(tx, "Payment from a DPO2U account, half-signed by the agent", "preprod"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <section className="card">
+      <h2>Operator approvals (GameChanger)</h2>
+      <p className="muted small">
+        The agent half-signs; the operator signs and submits from its GameChanger wallet with one link, no extension
+        and no backend. The wallet's key must be an accredited operator in the policy.
+      </p>
+      {PENDING.length > 0 && (
+        <ul className="txs">
+          {PENDING.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((p) => (
+            <li key={p.txHash}>
+              <span className="small">{p.summary}</span>
+              <a className="button" href={p.gamechangerUrl} target="_blank" rel="noreferrer">
+                Approve in GameChanger
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label>
+        Or paste a half-signed transaction (CBOR hex)
+        <textarea rows={3} value={cbor} onChange={(e) => setCbor(e.target.value)} />
+      </label>
+      <div className="buttons">
+        <button onClick={makeLink}>Make approval link</button>
+        {url && (
+          <a className="button" href={url} target="_blank" rel="noreferrer">
+            Approve in GameChanger
+          </a>
+        )}
+      </div>
+      {error && <p className="small" style={{ color: "var(--bad)" }}>{error}</p>}
     </section>
   );
 }

@@ -6,3 +6,4 @@
 // the "dpo2u-accounts-off-chain/node" subpath.
 export * from "./blueprint.js";
 export * from "./accounts.js";
+export * from "./gamechanger.js";

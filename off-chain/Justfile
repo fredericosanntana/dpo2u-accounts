@@ -48,9 +48,14 @@ fund-agent ada="25": _install
     npx tsx src/cli.ts fund-agent {{ada}}
 
 # The agent pays <ada> to <address>; the operator co-signs. Add --travel-rule
-# to attach a salted commitment to the off-chain Travel Rule payload.
+# to attach a salted commitment to the off-chain Travel Rule payload, and
+# --gamechanger <operatorAddr> to leave the operator signature to a GameChanger link.
 pay address ada *flags: _install
     npx tsx src/cli.ts pay {{address}} {{ada}} {{flags}}
+
+# The institution accredits another operator key (e.g. a GameChanger wallet).
+add-operator address: _install
+    npx tsx src/cli.ts add-operator {{address}}
 
 # The institution pauses / unpauses the compliance policy (propose + apply).
 pause: _install

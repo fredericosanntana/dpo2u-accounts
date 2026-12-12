@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 import { output, TxBuilder, type BuiltTx, type MeshWallet } from "@meshsdk/core";
 
@@ -10,6 +11,7 @@ import {
   precheck,
 } from "./accounts.js";
 import { hasBundledBlueprint } from "./blueprint.js";
+import { operatorApprovalUrl } from "./gamechanger.js";
 import {
   type AccountsEnv,
   type ChainProvider,
@@ -33,6 +35,10 @@ import {
 //   deposit <ada>                institution adds funds
 //   pay <address> <ada> [--travel-rule]
 //                                agent pays; the operator co-signs
+//   pay <address> <ada> [--travel-rule] --gamechanger <operatorAddress>
+//                                agent half-signs; prints a GameChanger link
+//                                for the operator to sign and submit
+//   add-operator <address>       institution accredits another operator
 //   pause | unpause              institution changes the policy
 
 const ADA = 1_000_000n;
@@ -154,10 +160,12 @@ async function fundAgent(
   await send(c.provider, fund, [institution], `agent fee float ${fmt(lovelace)}`);
 }
 
-async function pay(to: string, amount: string, travelRule: boolean) {
+async function pay(to: string, amount: string, travelRule: boolean, gcOperator?: string) {
   const c = await ctx();
   const agent = await walletFor(c.env, c.provider, "agent");
-  const operator = await walletFor(c.env, c.provider, "operator");
+  // With --gamechanger the operator is a GameChanger wallet: the agent only
+  // half-signs, and the operator signs and submits from a link.
+  const operator = gcOperator ? null : await walletFor(c.env, c.provider, "operator");
   const a = account(c, agent);
   const lovelace = ada(amount);
   let commitment: string | undefined;
@@ -168,7 +176,7 @@ async function pay(to: string, amount: string, travelRule: boolean) {
     commitment = createHash("sha256").update(salt).update(payload).digest("hex");
     console.log(`Travel Rule commitment ${commitment} (salt kept off chain: ${salt})`);
   }
-  const operatorAddress = await operator.getChangeAddress();
+  const operatorAddress = gcOperator ?? (await operator!.getChangeAddress());
   const { policy } = await a.readPolicy();
   const verdict = precheck(policy, a.deployment.spendingLimit, {
     lovelace,
@@ -184,6 +192,28 @@ async function pay(to: string, amount: string, travelRule: boolean) {
       operatorAddress,
       commitment,
     });
+    if (!operator) {
+      await built.sign({ signers: [agent] });
+      const summary = `Agent pays ${fmt(lovelace)} to ${to.slice(0, 20)}…; your fee ${fmt(policy.feeLovelace)}` +
+        (commitment ? "; Travel Rule commitment attached" : "");
+      const url = await operatorApprovalUrl(built.partialTx, summary, c.env.network === "mainnet" ? "mainnet" : "preprod");
+      const pending = {
+        txHash: built.txHash,
+        to,
+        lovelace: String(lovelace),
+        operatorAddress,
+        commitment: commitment ?? null,
+        createdAt: new Date().toISOString(),
+        summary,
+        cbor: built.partialTx,
+        gamechangerUrl: url,
+      };
+      mkdirSync("pending", { recursive: true });
+      writeFileSync(`pending/${built.txHash}.json`, `${JSON.stringify(pending, null, 2)}\n`);
+      console.log(`Half-signed by the agent: pending/${built.txHash}.json`);
+      console.log(`Operator approves in GameChanger:\n${url}`);
+      return;
+    }
     await send(c.provider, built, [agent, operator], `paid ${fmt(lovelace)}`);
   } catch (err) {
     console.log(`Refused by the validators: ${err instanceof Error ? err.message.split("\n")[0] : err}`);
@@ -202,6 +232,23 @@ async function setPaused(paused: boolean) {
   await send(c.provider, await a.applyPolicy(), [institution], "apply");
 }
 
+/** The institution accredits another operator (propose + apply). */
+async function addOperator(address: string) {
+  const c = await ctx();
+  const institution = await walletFor(c.env, c.provider, "institution");
+  const a = account(c, institution);
+  const { policy } = await a.readPolicy();
+  const key = keyHashOf(address);
+  if (policy.operators.includes(key)) {
+    console.log("Already accredited.");
+    return;
+  }
+  const proposal = await a.proposePolicy({ ...policy, operators: [...policy.operators, key] });
+  await send(c.provider, proposal.built, [institution], `propose operator ${key}`);
+  await waitUntil(c.provider, proposal.applyAfter);
+  await send(c.provider, await a.applyPolicy(), [institution], "apply");
+}
+
 async function deposit(amount: string) {
   const c = await ctx();
   const institution = await walletFor(c.env, c.provider, "institution");
@@ -213,7 +260,11 @@ const run: Record<string, () => Promise<void>> = {
   status,
   deploy: () => deploy(args[0]),
   deposit: () => deposit(args[0] ?? "10"),
-  pay: () => pay(args[0]!, args[1]!, args.includes("--travel-rule")),
+  pay: () => {
+    const gi = args.indexOf("--gamechanger");
+    return pay(args[0]!, args[1]!, args.includes("--travel-rule"), gi >= 0 ? args[gi + 1] : undefined);
+  },
+  "add-operator": () => addOperator(args[0]!),
   "fund-agent": async () => {
     const c = await ctx();
     const institution = await walletFor(c.env, c.provider, "institution");
