@@ -16,11 +16,6 @@ use cardano/transaction.{InlineDatum, Output, Transaction}
 use compliance_policy.{CompliancePolicy}
 use contracts_library/smart_wallet/withdrawal
 
-/// The redeemer names the operator that approved this payment.
-pub type GateRedeemer {
-  operator: VerificationKeyHash,
-}
-
 /// Net lovelace leaving the wallet: wallet inputs minus wallet outputs.
 pub fn net_outflow(self: Transaction, wallet: Credential) -> Int {
   let at_wallet = fn(o: Output) { o.address.payment_credential == wallet }
@@ -95,17 +90,27 @@ pub fn carries_travel_rule_commitment(
 }
 
 /// The full rule, separated from the validator so tests can call it directly.
+///
+/// The approving operator is any accredited operator that signed the
+/// transaction and was paid the fee. The script takes no redeemer, so it is
+/// invoked exactly like the library's reference spender scripts.
 pub fn approved(
   self: Transaction,
   wallet: Credential,
   policy: CompliancePolicy,
-  operator: VerificationKeyHash,
 ) -> Bool {
   and {
     !policy.paused,
-    compliance_policy.is_operator(policy, operator),
-    list.has(self.extra_signatories, operator),
-    fee_paid(self, operator, policy.fee_lovelace),
+    list.any(
+      policy.operators,
+      fn(op) {
+        list.has(self.extra_signatories, op.key_hash) && fee_paid(
+          self,
+          op.key_hash,
+          policy.fee_lovelace,
+        )
+      },
+    ),
     or {
       net_outflow(self, wallet) <= policy.travel_rule_threshold,
       carries_travel_rule_commitment(self, wallet),
@@ -130,7 +135,7 @@ validator compliance_gate(
     )
   }
 
-  withdraw(redeemer: GateRedeemer, account: Credential, self: Transaction) {
+  withdraw(_redeemer: Data, account: Credential, self: Transaction) {
     expect Script(own_hash) = account
     let policy =
       compliance_policy.read(self, settings_policy, settings_token_name)
@@ -140,7 +145,7 @@ validator compliance_gate(
       wallet_token_name,
       own_hash,
       withdrawal.Spender,
-      fn(t) { approved(t, wallet, policy, redeemer.operator) },
+      fn(t) { approved(t, wallet, policy) },
     )
   }
 

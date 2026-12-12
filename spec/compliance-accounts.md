@@ -61,7 +61,8 @@ Settings datum's `current` field.
 
 **Wallet datum entry:** the stateless marker `0` (the library's canonical value).
 
-**Redeemer:** `GateRedeemer { operator: VerificationKeyHash }`.
+**Redeemer:** none (any `Data`; the library invokes spender scripts with unit).
+The approving operator is identified by its signature and its fee output.
 
 **`publish`:** the library's `reference_publish` for a stateless spender:
 registration requires the marker `0` in the wallet output; unregistration only
@@ -72,12 +73,14 @@ when the script leaves the wallet.
 1. The marker is `0` on both the wallet input and output (library
    `reference_withdraw`).
 2. The policy Settings UTxO is a reference input, and `paused` is `False`.
-3. `operator` is in `policy.operators`.
-4. `operator` signed the transaction (`extra_signatories`).
-5. An output pays at least `fee_lovelace` to `operator`'s key address.
+3. Some operator in `policy.operators` both signed the transaction
+   (`extra_signatories`) and is paid at least `fee_lovelace` in an output to
+   its key address. An operator that signs but is not paid, or is paid but did
+   not sign, does not count.
 6. Net outflow (wallet inputs minus wallet outputs, lovelace) is at most
    `travel_rule_threshold`, **or** some output that does not return to the
-   wallet carries a 32-byte inline datum: the Travel Rule commitment.
+   wallet carries a 32-byte inline datum: the Travel Rule commitment. The off-chain
+   code puts it on the operator's fee output.
 
 ## Transactions
 
@@ -119,7 +122,7 @@ when the script leaves the wallet.
 | Operator goes rogue and refuses to sign | Liveness only: the business proposes another operator. Funds stay safe. |
 | Replay of an operator approval | The approval is a signature over this exact transaction, so it cannot be reused. |
 | Spend skips the gate | The wallet requires every `spenders` entry to be invoked on every spend (library). |
-| Fee bypass | Rule 5 checks the fee output on-chain. |
+| Fee bypass | Rule 3 checks the fee output of the signing operator on-chain. |
 | Travel Rule bypass by splitting into many small spends | Out of scope on-chain: the operator aggregates per counterparty off-chain before co-signing. The library's period limit can cap the total. |
 | Policy changed in a rush | Settings apply delay makes every change public before it takes effect. |
 | Admin replaces the gate | `UpdatePermissions` is admin-only and visible on-chain. |

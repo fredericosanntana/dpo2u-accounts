@@ -6,7 +6,7 @@ use cardano/certificate.{RegisterCredential}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
-use compliance_gate.{GateRedeemer}
+use compliance_gate
 use compliance_policy.{ComplianceSettings, CompliancePolicy, Operator}
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/smart_wallet/types.{WalletDatum} as wallet_types
@@ -120,13 +120,13 @@ fn spend_tx(
   }
 }
 
-fn withdraw(op: ByteArray, tx: Transaction) -> Bool {
+fn withdraw(_op: ByteArray, tx: Transaction) -> Bool {
   compliance_gate.compliance_gate.withdraw(
     Script(wallet_policy),
     wallet_token,
     settings_policy,
     settings_token,
-    GateRedeemer { operator: op },
+    Void,
     Script(gate),
     tx,
   )
@@ -143,7 +143,21 @@ test rejects_when_policy_paused() fail {
 }
 
 test rejects_unaccredited_operator() fail {
-  withdraw(stranger, spend_tx(policy(False), 50_000_000, fee, [stranger], None))
+  let tx = spend_tx(policy(False), 50_000_000, fee, [stranger], None)
+  expect [w, r, _op_fee] = tx.outputs
+  withdraw(
+    stranger,
+    Transaction { ..tx, outputs: [w, r, pay(stranger, fee, None)] },
+  )
+}
+
+test rejects_operator_signing_but_fee_paid_elsewhere() fail {
+  let tx = spend_tx(policy(False), 50_000_000, fee, [operator], None)
+  expect [w, r, _op_fee] = tx.outputs
+  withdraw(
+    operator,
+    Transaction { ..tx, outputs: [w, r, pay(stranger, fee, None)] },
+  )
 }
 
 test rejects_without_operator_signature() fail {
