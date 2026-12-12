@@ -21,5 +21,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`compliance-accounts.md`](compliance-accounts.md): the DPO2U Accounts
+  protocol (smart accounts with a compliance operator). Built for the Cardano
+  DevX Hackathon 2026.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. Replace it with your own protocol's spec.
