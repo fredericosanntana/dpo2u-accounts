@@ -33,6 +33,13 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React + MeshJS) ---
+# One command for the preprod dashboard: build the blueprint and the off-chain
+# library, then serve the frontend on http://localhost:5173.
+frontend: build-on-chain build-off-chain
+    @echo '{{BOLD + CYAN}}▶ frontend · preprod dashboard · http://localhost:5173{{NORMAL}}'
+    @just -f frontend/Justfile dev
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
@@ -47,5 +54,6 @@ clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
+    just -f frontend/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

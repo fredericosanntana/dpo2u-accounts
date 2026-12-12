@@ -1,0 +1,20 @@
+# Frontend component (Vite + React + MeshJS): the DPO2U Accounts dashboard on
+# preprod. It reads the deployment from ../off-chain/deployments/preprod.json
+# and uses the off-chain library (built from ../blueprint/plutus.json).
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @if [ ! -f .env ]; then cp .env.example .env; echo "Created frontend/.env: set VITE_DEMETER_API_KEY (or VITE_BLOCKFROST_PROJECT_ID)."; fi
+
+build: _install
+    @npx vite build --logLevel warn
+
+test: _install
+    @npx tsc --noEmit
+
+# Serve the dashboard on http://localhost:5173
+dev: _install
+    npx vite
+
+clean:
+    @rm -rf node_modules dist
