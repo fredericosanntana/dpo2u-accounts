@@ -26,3 +26,5 @@ Thumbs.db
 on-chain/plutus.json
 devnet/logs/
 off-chain/deployments/devnet.json
+devnet/.yaci-devnet.log
+devnet/yaci-cli.history
