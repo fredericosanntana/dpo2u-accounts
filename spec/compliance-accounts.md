@@ -53,6 +53,7 @@ Settings datum's `current` field.
 | `fee_lovelace` | Int | Protocol fee each approved spend pays to the co-signing operator. |
 | `travel_rule_threshold` | Int | Net outflow (lovelace) above which a Travel Rule commitment is required. |
 | `institution_id` | ByteArray | Hash of the business's identifier (e.g. its vLEI). Never the identifier itself. |
+| `blocked` | List<ByteArray> | Payment credential hashes (key or script, 28 bytes) the account must never pay, e.g. addresses on a public sanctions list. Only public chain addresses, never customer data. |
 
 ## Validator: `compliance_gate` (withdraw-0 spender)
 
@@ -77,7 +78,9 @@ when the script leaves the wallet.
    (`extra_signatories`) and is paid at least `fee_lovelace` in an output to
    its key address. An operator that signs but is not paid, or is paid but did
    not sign, does not count.
-6. Net outflow (wallet inputs minus wallet outputs, lovelace) is at most
+4. No output of the transaction pays a payment credential listed in
+   `policy.blocked` (key or script hash). An empty list skips the check.
+5. Net outflow (wallet inputs minus wallet outputs, lovelace) is at most
    `travel_rule_threshold`, **or** some output that does not return to the
    wallet carries a 32-byte inline datum: the Travel Rule commitment. The off-chain
    code puts it on the operator's fee output.
@@ -102,8 +105,10 @@ when the script leaves the wallet.
 - A paused policy stops every spend of every wallet bound to it.
 - An operator removed from the policy cannot approve anything after the apply.
 - Above the threshold, a payment cannot leave without a Travel Rule commitment.
-- No personal data is written on-chain: only key hashes, the institution hash
-  and Travel Rule commitments.
+- No output of a spend can pay a blocked credential, whatever the amount and
+  whoever co-signs.
+- No personal data is written on-chain: only key hashes, the institution hash,
+  the block list (public chain addresses only) and Travel Rule commitments.
 
 ## Data protection (LGPD / GDPR)
 
@@ -124,6 +129,8 @@ when the script leaves the wallet.
 | Spend skips the gate | The wallet requires every `spenders` entry to be invoked on every spend (library). |
 | Fee bypass | Rule 3 checks the fee output of the signing operator on-chain. |
 | Travel Rule bypass by splitting into many small spends | Out of scope on-chain: the operator aggregates per counterparty off-chain before co-signing. The library's period limit can cap the total. |
+| Payment to a sanctioned address | Rule 4: the institution lists its payment credential in `blocked` (propose + apply); every output is checked, so it cannot hide in an extra output. |
+| Sanctioned party behind a fresh address | Out of scope on-chain: off-chain screening by the operator before co-signing; the block list holds known public addresses. |
 | Policy changed in a rush | Settings apply delay makes every change public before it takes effect. |
 | Admin replaces the gate | `UpdatePermissions` is admin-only and visible on-chain. |
 

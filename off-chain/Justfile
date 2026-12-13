@@ -57,6 +57,13 @@ pay address ada *flags: _install
 add-operator address: _install
     npx tsx src/cli.ts add-operator {{address}}
 
+# The institution adds / removes an address on the policy's block list.
+block address: _install
+    npx tsx src/cli.ts block {{address}}
+
+unblock address: _install
+    npx tsx src/cli.ts unblock {{address}}
+
 # The institution pauses / unpauses the compliance policy (propose + apply).
 pause: _install
     npx tsx src/cli.ts pause

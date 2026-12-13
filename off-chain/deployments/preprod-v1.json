@@ -1,0 +1,26 @@
+{
+  "policySettings": {
+    "seedUtxo": {
+      "txHash": "f115a2ede49b0fd39b6f16156f0fae4497a17bc61aa5428eb9514786718fc4ab",
+      "outputIndex": 0
+    },
+    "authKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b",
+    "applyDelay": 0
+  },
+  "walletSettings": {
+    "seedUtxo": {
+      "txHash": "99e109cb684a39358a31ca8b3855a08f117bfb62e1a63b8a8e05aa02e43a7901",
+      "outputIndex": 1
+    },
+    "authKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b",
+    "applyDelay": 0
+  },
+  "wallet": {
+    "seedUtxo": {
+      "txHash": "ed358ff2de57458644f3e25860830bb6f7d21ff1602f24f418c89251dbe5fe7d",
+      "outputIndex": 1
+    },
+    "adminKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b"
+  },
+  "spendingLimit": 50000000
+}

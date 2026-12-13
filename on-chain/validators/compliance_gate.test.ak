@@ -1,3 +1,4 @@
+use aiken/collection/list
 use aiken/fuzz
 use aiken/interval
 use cardano/address.{Address, Script, VerificationKey, from_script}
@@ -7,7 +8,7 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
 use compliance_gate
-use compliance_policy.{ComplianceSettings, CompliancePolicy, Operator}
+use compliance_policy.{CompliancePolicy, ComplianceSettings, Operator}
 use contracts_library/settings/types.{SettingsDatum} as settings_types
 use contracts_library/smart_wallet/types.{WalletDatum} as wallet_types
 
@@ -45,7 +46,12 @@ fn policy(paused: Bool) -> CompliancePolicy {
     fee_lovelace: fee,
     travel_rule_threshold: threshold,
     institution_id: #"00",
+    blocked: [],
   }
+}
+
+fn blocking(entries: List<ByteArray>) -> CompliancePolicy {
+  CompliancePolicy { ..policy(False), blocked: entries }
 }
 
 fn settings_input(p: CompliancePolicy) -> Input {
@@ -56,7 +62,9 @@ fn settings_input(p: CompliancePolicy) -> Input {
       address: from_script(settings_policy),
       value: assets.from_lovelace(2_000_000)
         |> assets.add(settings_policy, settings_token, 1),
-      datum: InlineDatum(SettingsDatum { current, next: None, next_apply: None }),
+      datum: InlineDatum(
+        SettingsDatum { current, next: None, next_apply: None },
+      ),
       reference_script: None,
     },
   }
@@ -171,6 +179,31 @@ test rejects_when_fee_too_low() fail {
   )
 }
 
+test rejects_payment_to_blocked_recipient() fail {
+  withdraw(
+    operator,
+    spend_tx(blocking([recipient]), 50_000_000, fee, [operator], None),
+  )
+}
+
+test approves_when_recipient_not_blocked() {
+  withdraw(
+    operator,
+    spend_tx(blocking([stranger]), 50_000_000, fee, [operator], None),
+  )
+}
+
+test rejects_blocked_recipient_hidden_in_extra_output() fail {
+  let tx = spend_tx(blocking([stranger]), 50_000_000, fee, [operator], None)
+  withdraw(
+    operator,
+    Transaction {
+      ..tx,
+      outputs: list.concat(tx.outputs, [pay(stranger, 1_000_000, None)]),
+    },
+  )
+}
+
 test rejects_large_payment_without_travel_rule() fail {
   withdraw(
     operator,
@@ -250,8 +283,6 @@ test prop_over_threshold_needs_commitment(
 }
 
 /// Any payment at or below the threshold, co-signed and paid, is approved.
-test prop_under_threshold_approved(
-  amount via fuzz.int_between(1, 999_000_000),
-) {
+test prop_under_threshold_approved(amount via fuzz.int_between(1, 999_000_000)) {
   withdraw(operator, spend_tx(policy(False), amount, fee, [operator], None))
 }

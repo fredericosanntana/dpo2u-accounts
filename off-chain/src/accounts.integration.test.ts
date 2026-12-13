@@ -11,6 +11,7 @@ import {
   type CompliancePolicy,
   DPO2UAccounts,
   keyHashOf,
+  paymentCredentialOf,
 } from "./accounts.js";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
@@ -23,7 +24,8 @@ import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 //
 // Approved: small payment; large payment carrying a Travel Rule commitment.
 // Refused by the scripts: unaccredited operator, large payment without a
-// commitment, payment over the agent budget, any payment while paused.
+// commitment, payment over the agent budget, payment to a blocked
+// (sanctioned) recipient, any payment while paused.
 //
 // Runs only when a devnet is up (INDEXER_URL) and the blueprint is bundled.
 
@@ -106,6 +108,7 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 60):
       travelRuleThreshold: 20n * ADA,
       // Hash of the institution's identifier (here a made-up vLEI string).
       institutionId: createHash("sha256").update("vLEI:demo-institution").digest("hex"),
+      blocked: [],
     };
 
     // 1. Institution launches its policy and the wallet config (agent = 1-of-1).
@@ -160,8 +163,17 @@ async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 60):
     // 8. Refused: 60 ADA is over the agent's 50 ADA budget, even with a commitment.
     await expect(pay(60n * ADA, operator, commitment)).rejects.toThrow();
 
-    // 9. Institution pauses the policy: every payment is refused.
-    const proposal = await asInstitution.proposePolicy({ ...policy, paused: true });
+    // 9. Institution puts the recipient on the sanctions block list: refused.
+    const blocked = { ...policy, blocked: [paymentCredentialOf(rogue.address)] };
+    const block = await asInstitution.proposePolicy(blocked);
+    await submit(block.built, [institution.wallet]);
+    await waitUntil(provider, block.applyAfter);
+    await submit(await asInstitution.applyPolicy(), [institution.wallet]);
+    expect((await asInstitution.readPolicy()).policy.blocked).toEqual(blocked.blocked);
+    await expect(pay(5n * ADA)).rejects.toThrow();
+
+    // 10. Institution pauses the policy: every payment is refused.
+    const proposal = await asInstitution.proposePolicy({ ...blocked, paused: true });
     await submit(proposal.built, [institution.wallet]);
     await waitUntil(provider, proposal.applyAfter);
     await submit(await asInstitution.applyPolicy(), [institution.wallet]);

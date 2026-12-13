@@ -95,6 +95,8 @@ export type CompliancePolicy = {
   travelRuleThreshold: bigint;
   /** Hash of the institution's identifier (e.g. a vLEI); never the raw id. */
   institutionId: string;
+  /** Payment credential hashes the account must never pay (public sanctions entries). */
+  blocked: string[];
 };
 
 const bool = (b: boolean): Data => (b ? mConStr1([]) : mConStr0([]));
@@ -108,6 +110,7 @@ export function complianceSettingsData(p: CompliancePolicy): Data {
       p.feeLovelace,
       p.travelRuleThreshold,
       p.institutionId,
+      p.blocked,
     ]),
   ]);
 }
@@ -127,7 +130,7 @@ const ix = (v: PJ | undefined) =>
 function decodePolicy(v: PJ | undefined): CompliancePolicy {
   const inner = v?.fields?.[0];
   const f = inner?.fields ?? [];
-  if (ix(v) !== 0 || ix(inner) !== 0 || f.length !== 5) {
+  if (ix(v) !== 0 || ix(inner) !== 0 || f.length !== 6) {
     throw new Error("Settings value is not a ComplianceSettings record");
   }
   return {
@@ -136,6 +139,7 @@ function decodePolicy(v: PJ | undefined): CompliancePolicy {
     feeLovelace: BigInt(f[2]?.int ?? 0),
     travelRuleThreshold: BigInt(f[3]?.int ?? 0),
     institutionId: f[4]?.bytes ?? "",
+    blocked: (f[5]?.list ?? []).map((b) => b.bytes ?? ""),
   };
 }
 
@@ -294,10 +298,18 @@ export function keyHashOf(address: string): string {
   return pubKeyHash;
 }
 
+/** The hash inside an address's payment credential (key or script). */
+export function paymentCredentialOf(address: string): string {
+  const { pubKeyHash, scriptHash } = deserializeAddress(address);
+  const h = pubKeyHash || scriptHash;
+  if (!h) throw new Error(`${address} has no payment credential`);
+  return h;
+}
+
 /** Why a payment request fails the policy, before anything is built. */
 export type Verdict =
   | { ok: true }
-  | { ok: false; reason: "paused" | "operator_not_accredited" | "over_budget" | "travel_rule_commitment_required" };
+  | { ok: false; reason: "paused" | "recipient_blocked" | "operator_not_accredited" | "over_budget" | "travel_rule_commitment_required" };
 
 /**
  * The same checks the validators run, in plain TypeScript, so a frontend can
@@ -307,10 +319,12 @@ export type Verdict =
 export function precheck(
   policy: CompliancePolicy,
   spendingLimit: number,
-  req: { lovelace: bigint; operatorKeyHash: string; commitment?: string },
+  req: { lovelace: bigint; operatorKeyHash: string; commitment?: string; recipientCredential?: string },
 ): Verdict {
   const outflow = req.lovelace + policy.feeLovelace;
   if (policy.paused) return { ok: false, reason: "paused" };
+  if (req.recipientCredential && policy.blocked.includes(req.recipientCredential))
+    return { ok: false, reason: "recipient_blocked" };
   if (!policy.operators.includes(req.operatorKeyHash))
     return { ok: false, reason: "operator_not_accredited" };
   if (outflow >= BigInt(spendingLimit)) return { ok: false, reason: "over_budget" };

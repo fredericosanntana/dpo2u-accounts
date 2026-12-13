@@ -78,7 +78,7 @@ contracts-library smart wallet whose spends must pass two delegated withdraw-0
 spender scripts, the library's `lovelace_spending_limit` and this project's
 `compliance_gate`. The gate reads a `CompliancePolicy` from a Settings UTxO
 (typed fork) and requires an accredited operator's signature plus its fee
-output, and a 32-byte Travel Rule commitment above a threshold. Read
+output, a block list no output may pay, and a 32-byte Travel Rule commitment above a threshold. Read
 [`spec/compliance-accounts.md`](spec/compliance-accounts.md) before changing the
 validator or the off-chain builders, and update it in the same change.
 

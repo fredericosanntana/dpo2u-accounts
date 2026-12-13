@@ -8,6 +8,7 @@ import {
   type CompliancePolicy,
   DPO2UAccounts,
   keyHashOf,
+  paymentCredentialOf,
   precheck,
 } from "./accounts.js";
 import { hasBundledBlueprint } from "./blueprint.js";
@@ -39,6 +40,7 @@ import {
 //                                agent half-signs; prints a GameChanger link
 //                                for the operator to sign and submit
 //   add-operator <address>       institution accredits another operator
+//   block|unblock <address>      institution edits the sanctions block list
 //   pause | unpause              institution changes the policy
 
 const ADA = 1_000_000n;
@@ -79,6 +81,7 @@ function demoPolicy(operatorKeyHash: string): CompliancePolicy {
     travelRuleThreshold: ada(process.env.TRAVEL_RULE_THRESHOLD_ADA ?? "20"),
     // Only the hash of the identifier goes on chain.
     institutionId: createHash("sha256").update(institutionRef).digest("hex"),
+    blocked: [],
   };
 }
 
@@ -110,7 +113,7 @@ async function status() {
   console.log(`Wallet Settings policy: ${s.walletSettingsPolicy}`);
   const { policy, pending } = await a.readPolicy();
   console.log(`Policy: paused=${policy.paused} fee=${fmt(policy.feeLovelace)} ` +
-    `travelRule>${fmt(policy.travelRuleThreshold)} operators=${policy.operators.length}`);
+    `travelRule>${fmt(policy.travelRuleThreshold)} operators=${policy.operators.length} blocked=${policy.blocked.length}`);
   if (pending) console.log(`  pending change, apply after ${new Date(pending.applyAfter).toISOString()}`);
   console.log(`Balance: ${fmt(await a.balance())}  budget/payment < ${fmt(BigInt(d.spendingLimit))}`);
 }
@@ -182,6 +185,7 @@ async function pay(to: string, amount: string, travelRule: boolean, gcOperator?:
     lovelace,
     operatorKeyHash: keyHashOf(operatorAddress),
     commitment,
+    recipientCredential: paymentCredentialOf(to),
   });
   console.log(`Precheck: ${verdict.ok ? "approve" : `refuse (${verdict.reason})`}`);
   try {
@@ -249,6 +253,26 @@ async function addOperator(address: string) {
   await send(c.provider, await a.applyPolicy(), [institution], "apply");
 }
 
+/** The institution adds / removes an address on the policy's block list (propose + apply). */
+async function setBlocked(address: string, block: boolean) {
+  const c = await ctx();
+  const institution = await walletFor(c.env, c.provider, "institution");
+  const a = account(c, institution);
+  const { policy } = await a.readPolicy();
+  const cred = paymentCredentialOf(address);
+  const blocked = block
+    ? [...new Set([...policy.blocked, cred])]
+    : policy.blocked.filter((b) => b !== cred);
+  if (blocked.length === policy.blocked.length) {
+    console.log(block ? "Already blocked." : "Not on the block list.");
+    return;
+  }
+  const proposal = await a.proposePolicy({ ...policy, blocked });
+  await send(c.provider, proposal.built, [institution], `propose ${block ? "block" : "unblock"} ${cred}`);
+  await waitUntil(c.provider, proposal.applyAfter);
+  await send(c.provider, await a.applyPolicy(), [institution], "apply");
+}
+
 async function deposit(amount: string) {
   const c = await ctx();
   const institution = await walletFor(c.env, c.provider, "institution");
@@ -265,6 +289,8 @@ const run: Record<string, () => Promise<void>> = {
     return pay(args[0]!, args[1]!, args.includes("--travel-rule"), gi >= 0 ? args[gi + 1] : undefined);
   },
   "add-operator": () => addOperator(args[0]!),
+  block: () => setBlocked(args[0]!, true),
+  unblock: () => setBlocked(args[0]!, false),
   "fund-agent": async () => {
     const c = await ctx();
     const institution = await walletFor(c.env, c.provider, "institution");

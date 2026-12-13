@@ -17,6 +17,10 @@ const REASONS: Record<Exclude<Verdict, { ok: true }>["reason"], { title: string;
     title: "Policy paused",
     rule: "The institution paused its compliance policy (Settings UTxO). compliance_gate refuses every spend until it is unpaused.",
   },
+  recipient_blocked: {
+    title: "Recipient on the block list",
+    rule: "The policy's block list (e.g. public sanctions entries) names this recipient's payment credential. compliance_gate refuses any output that pays it.",
+  },
   operator_not_accredited: {
     title: "Operator not accredited",
     rule: "Only an operator listed in the policy, who both signs the transaction and receives the fee output, can approve a spend.",
@@ -137,6 +141,16 @@ export function App() {
               <dd>{ada(state.policy.feeLovelace)} per approved payment, paid on chain</dd>
               <dt>Travel Rule threshold</dt>
               <dd>{`> ${ada(state.policy.travelRuleThreshold)} needs a payload commitment`}</dd>
+              <dt>Block list</dt>
+              <dd>
+                {state.policy.blocked.length === 0
+                  ? "empty"
+                  : state.policy.blocked.map((b) => (
+                      <div key={b}>
+                        <Copy value={b} />
+                      </div>
+                    ))}
+              </dd>
               <dt>Accredited operators</dt>
               <dd>
                 {state.policy.operators.map((o) => (
@@ -227,7 +241,7 @@ export function App() {
             </table>
           )}
           <p className="muted small">
-            Privacy by design (LGPD/GDPR): the chain holds only key hashes, the institution id hash and salted Travel Rule
+            Privacy by design (LGPD/GDPR): the chain holds only key hashes, the institution id hash, public sanctioned addresses and salted Travel Rule
             commitments. The payload itself stays off chain with the operator, who acts as processor for the institution
             (controller).
           </p>
@@ -244,11 +258,13 @@ function Simulator({ state }: { state: PolicyState }) {
   const [amount, setAmount] = useState("5");
   const [accredited, setAccredited] = useState(true);
   const [withCommitment, setWithCommitment] = useState(false);
+  const [toBlocked, setToBlocked] = useState(false);
   const lovelace = BigInt(Math.max(0, Math.round(Number(amount || 0) * 1_000_000)));
   const verdict = precheck(state.policy, DEPLOYMENT.spendingLimit, {
     lovelace,
     operatorKeyHash: accredited ? (state.policy.operators[0] ?? "") : "00".repeat(28),
     commitment: withCommitment ? "00".repeat(32) : undefined,
+    recipientCredential: toBlocked ? (state.policy.blocked[0] ?? "") : undefined,
   });
   return (
     <section className="card">
@@ -268,6 +284,12 @@ function Simulator({ state }: { state: PolicyState }) {
         <input type="checkbox" checked={withCommitment} onChange={(e) => setWithCommitment(e.target.checked)} />
         Travel Rule commitment attached
       </label>
+      {state.policy.blocked.length > 0 && (
+        <label className="row">
+          <input type="checkbox" checked={toBlocked} onChange={(e) => setToBlocked(e.target.checked)} />
+          Recipient is on the block list
+        </label>
+      )}
       <div className={`verdict ${verdict.ok ? "good" : "bad"}`}>
         {verdict.ok ? (
           <>

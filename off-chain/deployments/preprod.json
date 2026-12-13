@@ -1,15 +1,15 @@
 {
   "policySettings": {
     "seedUtxo": {
-      "txHash": "f115a2ede49b0fd39b6f16156f0fae4497a17bc61aa5428eb9514786718fc4ab",
-      "outputIndex": 0
+      "txHash": "49e89923673cb70ce9b1fcb16da39452b79991cf2ff3c098c1559876201f9506",
+      "outputIndex": 1
     },
     "authKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b",
     "applyDelay": 0
   },
   "walletSettings": {
     "seedUtxo": {
-      "txHash": "99e109cb684a39358a31ca8b3855a08f117bfb62e1a63b8a8e05aa02e43a7901",
+      "txHash": "9cbbc166af19cefe051e9d56c652dcb2f911bd565eee1eebca7e821ced03a54d",
       "outputIndex": 1
     },
     "authKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b",
@@ -17,7 +17,7 @@
   },
   "wallet": {
     "seedUtxo": {
-      "txHash": "ed358ff2de57458644f3e25860830bb6f7d21ff1602f24f418c89251dbe5fe7d",
+      "txHash": "63416596df107495ae2b2d2eacf62afe88fcbcf5530f3b21c4ca249f6ba7ff94",
       "outputIndex": 1
     },
     "adminKeyHash": "f3957e2a8ac77ce7716eba8e9247c714675eac037f09747b2e751f7b"

@@ -26,12 +26,16 @@ pub type Operator {
 ///   must carry a 32-byte Travel Rule commitment as an inline datum.
 /// - `institution_id`: hash of the institution's identifier (e.g. its vLEI).
 ///   Only a hash is stored: no personal data goes on-chain.
+/// - `blocked`: payment credential hashes (28 bytes) the account must never
+///   pay, e.g. addresses on a public sanctions list. Only entries that are
+///   already public chain addresses belong here, never customer data.
 pub type CompliancePolicy {
   paused: Bool,
   operators: List<Operator>,
   fee_lovelace: Int,
   travel_rule_threshold: Int,
   institution_id: ByteArray,
+  blocked: List<ByteArray>,
 }
 
 /// Single-field wrapper: the shape the library's `settings_typed` validator

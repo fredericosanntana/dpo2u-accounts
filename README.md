@@ -35,13 +35,15 @@ IOG's [contracts-library](https://github.com/input-output-hk/contracts-library)
                  CompliancePolicy                 WalletConfig (M-of-N)
                  paused, operators, fee,          members = [agent key]
                  travel_rule_threshold,
-                 institution_id (hash)
+                 institution_id (hash),
+                 blocked (sanctions list)
                         │ reference input                │ reference input
                         ▼                                ▼
  agent ──signs──►  spend from the smart wallet (contracts-library)
  operator ─signs─►   ├─ withdraw-0: compliance_gate        (this project)
-                     │    not paused; an accredited operator signed AND was
-                     │    paid the fee; above the threshold, a 32-byte
+                     │    not paused; no output pays a blocked address; an
+                     │    accredited operator signed AND was paid the fee;
+                     │    above the threshold, a 32-byte
                      │    Travel Rule commitment is attached
                      └─ withdraw-0: lovelace_spending_limit (contracts-library)
                           outflow < the agent's budget per payment
@@ -71,28 +73,35 @@ The account's full deployment is [`off-chain/deployments/preprod.json`](off-chai
 
 | Item | Value |
 |---|---|
-| Account (smart wallet) address | [`addr_test1wrr59qy4sr2r7ry4gg0csg6v7a3aem6v7nhya6pyk6gxpdqa7seku`](https://preprod.cardanoscan.io/address/addr_test1wrr59qy4sr2r7ry4gg0csg6v7a3aem6v7nhya6pyk6gxpdqa7seku) |
-| Account NFT policy id (smart wallet script hash) | [`c742809580d43f0c95421f88234cf763dcef4cf4ee4ee824b69060b4`](https://preprod.cardanoscan.io/tokenPolicy/c742809580d43f0c95421f88234cf763dcef4cf4ee4ee824b69060b4) |
-| `compliance_gate` script hash (this project) | `ac21eee7598c0363a17ad649863599b1faac456c9588e8b84f8ebee1` |
-| `lovelace_spending_limit` script hash (budget 50 ADA) | `1b94303103dae212fa72f3959a84b17a418c07917915c36c0112f8fe` |
-| Compliance policy Settings policy id | [`1354cf0f447e4c86e652a0277e812e48a73170bc8664fb6834d88cf9`](https://preprod.cardanoscan.io/tokenPolicy/1354cf0f447e4c86e652a0277e812e48a73170bc8664fb6834d88cf9) |
-| Wallet config Settings policy id | [`f44622ea19146574b8bc7c6443684e189802a662a449c153a4e97801`](https://preprod.cardanoscan.io/tokenPolicy/f44622ea19146574b8bc7c6443684e189802a662a449c153a4e97801) |
+| Account (smart wallet) address | [`addr_test1wpcgcx5fczgnzrtj5xj68f0u9f7wj9ph2s8efvt3mrtamfqxynpkl`](https://preprod.cardanoscan.io/address/addr_test1wpcgcx5fczgnzrtj5xj68f0u9f7wj9ph2s8efvt3mrtamfqxynpkl) |
+| Account NFT policy id (smart wallet script hash) | [`708c1a89c091310d72a1a5a3a5fc2a7ce91437540f94b171d8d7dda4`](https://preprod.cardanoscan.io/tokenPolicy/708c1a89c091310d72a1a5a3a5fc2a7ce91437540f94b171d8d7dda4) |
+| `compliance_gate` script hash (this project) | `516fed55968a3d039c8478784801cd3740a170d96058b06b77f09d95` |
+| `lovelace_spending_limit` script hash (budget 50 ADA) | `a352168420de59df4d80c795f95e30f2a5c3d50f9eed98cbe40607b9` |
+| Compliance policy Settings policy id | [`725eabc2b6e3b6e3b5c86b53cbaca4d37b4dd2097384c916efe01c9f`](https://preprod.cardanoscan.io/tokenPolicy/725eabc2b6e3b6e3b5c86b53cbaca4d37b4dd2097384c916efe01c9f) |
+| Wallet config Settings policy id | [`b46a8f1a2efba4788fe400fc8534ca2e33dd4fb5c4e366626f6c7d6d`](https://preprod.cardanoscan.io/tokenPolicy/b46a8f1a2efba4788fe400fc8534ca2e33dd4fb5c4e366626f6c7d6d) |
 | Accredited operator key hash | `679425c8f0000d27dc80b522afc09a2095335057ee45d3a7f1554e1d` |
 | Agent (only member) key hash | `416b7dd309442917deabd3774b9b8e3316e2beee68b6aedcd1a89b7d` |
+| Blocked (demo sanctioned) payment credential | `f9d0278b31587a84a3246d19cc267de7f7e6ea78c5cc9880d20aa5f2` |
 
 Transactions:
 
 | Step | Tx |
 |---|---|
-| Launch compliance policy Settings | [`99e109cb…7901`](https://preprod.cardanoscan.io/transaction/99e109cb684a39358a31ca8b3855a08f117bfb62e1a63b8a8e05aa02e43a7901) |
-| Launch wallet config Settings | [`ed358ff2…fe7d`](https://preprod.cardanoscan.io/transaction/ed358ff2de57458644f3e25860830bb6f7d21ff1602f24f418c89251dbe5fe7d) |
-| Mint the account, register both spender scripts | [`b9d28df4…bf80`](https://preprod.cardanoscan.io/transaction/b9d28df4d0dd68ea10cc8ffbaeaef78ef0f69005d6f7c4f52e850103f6a3bf80) |
-| Deposit 200 ADA | [`0b83f9d0…8af3`](https://preprod.cardanoscan.io/transaction/0b83f9d01c9dbda5b320bfbec2aba113769d1e02453183f87560c4d875c68af3) |
-| Agent pays 5 ADA, operator co-signs, 2 ADA fee | [`e01963a7…c0a8`](https://preprod.cardanoscan.io/transaction/e01963a7457f9677b82b030f6e669d4b24eeba4deb1f7fe84efb37aa2f69c0a8) |
-| Agent pays 30 ADA with a Travel Rule commitment | [`4e8aff12…5ac6`](https://preprod.cardanoscan.io/transaction/4e8aff12808d6f7a41c87433933664353328a8bb6679d7e5e3a8fffd941b5ac6) |
+| Launch compliance policy Settings | [`9cbbc166…a54d`](https://preprod.cardanoscan.io/transaction/9cbbc166af19cefe051e9d56c652dcb2f911bd565eee1eebca7e821ced03a54d) |
+| Launch wallet config Settings | [`63416596…ff94`](https://preprod.cardanoscan.io/transaction/63416596df107495ae2b2d2eacf62afe88fcbcf5530f3b21c4ca249f6ba7ff94) |
+| Mint the account, register both spender scripts | [`13dcc309…8d47`](https://preprod.cardanoscan.io/transaction/13dcc30972f1892d62e3481f3c14fb213ce5b8d80d1a3c79b0a4b4f91c668d47) |
+| Deposit 200 ADA | [`d67f7d2b…4758`](https://preprod.cardanoscan.io/transaction/d67f7d2bb26797fde80aa6654bfe95c7ad8efdca228501ec89b51fafbfdc4758) |
+| Agent pays 5 ADA, operator co-signs, 2 ADA fee | [`6cbee11d…c18c`](https://preprod.cardanoscan.io/transaction/6cbee11d58c5bbc82ca937e0feaafd601cafe9b01dd701027af1d6373ecfc18c) |
+| Agent pays 30 ADA with a Travel Rule commitment | [`956f2231…a67e`](https://preprod.cardanoscan.io/transaction/956f223151799b7293c5e8f25edb098952f1bcf2460b99e4af0b384fee29a67e) |
+| Institution proposes blocking a sanctioned address | [`6f93dcbb…3c7a`](https://preprod.cardanoscan.io/transaction/6f93dcbb04a089dc65b0344ef20f292da5526f3f547e332dadddd91ae1653c7a) |
+| Institution applies the new policy | [`99c583d2…3f9b`](https://preprod.cardanoscan.io/transaction/99c583d2c9e764efaf09cf163e7827046de85ba1539974a7a0fbf2913e353f9b) |
 
-Refused on preprod by script evaluation (no transaction can exist): 30 ADA
-without a commitment, and 60 ADA over the 50 ADA budget.
+Refused on preprod by script evaluation (no transaction can exist): 5 ADA to
+the blocked address, 30 ADA without a commitment, and 60 ADA over the 50 ADA
+budget.
+
+The first deployment (before the block list existed) is kept in
+[`off-chain/deployments/preprod-v1.json`](off-chain/deployments/preprod-v1.json).
 
 ## Run it
 
@@ -137,6 +146,8 @@ cp off-chain/.env.example off-chain/.env.local   # 3 test mnemonics + provider k
 just -f off-chain/Justfile deploy 50              # policy + wallet config + account
 just -f off-chain/Justfile pay <address> 5        # agent pays, operator co-signs
 just -f off-chain/Justfile pay <address> 30 --travel-rule
+just -f off-chain/Justfile block <address>      # institution adds it to the block list
+just -f off-chain/Justfile unblock <address>
 just -f off-chain/Justfile pause                  # institution stops all spending
 just -f off-chain/Justfile status
 ```
@@ -163,6 +174,8 @@ it and the institution is funded from the faucet.
 
 ## Security model
 
+See also [`SECURITY.md`](SECURITY.md): every on-chain check mapped to the tests that prove it.
+
 | Threat | What stops it |
 |---|---|
 | A compromised agent key drains the account | `lovelace_spending_limit` caps each payment, and every payment also needs an accredited operator's signature. The institution can pause the policy at any time. |
@@ -170,6 +183,7 @@ it and the institution is funded from the faucet.
 | An operator signs without being paid, or is paid without signing (fee bypass) | `compliance_gate` counts only an operator that both signs **and** receives the fee output. |
 | Someone swaps the policy for a looser one | The policy is a Settings UTxO identified by its NFT, fixed in the gate's parameters. Changes need the institution's key and pass through propose → apply with a public delay. |
 | A delegated script is removed or its marker rewritten | The library's `reference_withdraw` checks the spender's canonical marker on the wallet input and output. |
+| A payment to a sanctioned address | The institution lists its payment credential in the policy's `blocked` list; the gate refuses any transaction with an output to it, even hidden in an extra output. |
 | Large payments without Travel Rule data | Above the threshold the gate requires a 32-byte inline-datum commitment on a non-wallet output. |
 
 Known limits (see the spec): the gate checks that a commitment exists, not what
@@ -180,8 +194,9 @@ threshold is 20 ADA; a production policy would set the regulatory threshold.
 
 ## Privacy by design (LGPD / GDPR)
 
-Only key hashes, the institution id **hash** (e.g. of its vLEI) and **salted**
-Travel Rule commitments go on chain. The Travel Rule payload stays off chain
+Only key hashes, the institution id **hash** (e.g. of its vLEI), public
+sanctioned addresses on the block list and **salted** Travel Rule commitments
+go on chain. The Travel Rule payload stays off chain
 with the operator. The institution is the data controller; the operator acts
 as its processor. Nothing on chain identifies a natural person.
 

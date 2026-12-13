@@ -7,8 +7,8 @@
 //// own M-of-N floor still has to sign every spend.
 
 use aiken/collection/list
-use aiken/primitive/bytearray
 use aiken/crypto.{VerificationKeyHash}
+use aiken/primitive/bytearray
 use cardano/address.{Credential, Script, VerificationKey}
 use cardano/assets.{AssetName, PolicyId, lovelace_of}
 use cardano/certificate.{Certificate}
@@ -19,30 +19,28 @@ use contracts_library/smart_wallet/withdrawal
 /// Net lovelace leaving the wallet: wallet inputs minus wallet outputs.
 pub fn net_outflow(self: Transaction, wallet: Credential) -> Int {
   let at_wallet = fn(o: Output) { o.address.payment_credential == wallet }
-  let ins =
-    list.foldl(
-      self.inputs,
-      0,
-      fn(i, acc) {
-        if at_wallet(i.output) {
-          acc + lovelace_of(i.output.value)
-        } else {
-          acc
-        }
-      },
-    )
-  let outs =
-    list.foldl(
-      self.outputs,
-      0,
-      fn(o, acc) {
-        if at_wallet(o) {
-          acc + lovelace_of(o.value)
-        } else {
-          acc
-        }
-      },
-    )
+  let ins = list.foldl(
+    self.inputs,
+    0,
+    fn(i, acc) {
+      if at_wallet(i.output) {
+        acc + lovelace_of(i.output.value)
+      } else {
+        acc
+      }
+    },
+  )
+  let outs = list.foldl(
+    self.outputs,
+    0,
+    fn(o, acc) {
+      if at_wallet(o) {
+        acc + lovelace_of(o.value)
+      } else {
+        acc
+      }
+    },
+  )
   ins - outs
 }
 
@@ -89,6 +87,28 @@ pub fn carries_travel_rule_commitment(
   )
 }
 
+/// The hash inside a payment credential, key or script alike.
+pub fn credential_hash(c: Credential) -> ByteArray {
+  when c is {
+    VerificationKey(h) -> h
+    Script(h) -> h
+  }
+}
+
+/// No output pays a blocked (e.g. sanctioned) payment credential.
+pub fn pays_no_blocked(self: Transaction, blocked: List<ByteArray>) -> Bool {
+  when blocked is {
+    [] -> True
+    _ ->
+      list.all(
+        self.outputs,
+        fn(o) {
+          !list.has(blocked, credential_hash(o.address.payment_credential))
+        },
+      )
+  }
+}
+
 /// The full rule, separated from the validator so tests can call it directly.
 ///
 /// The approving operator is any accredited operator that signed the
@@ -111,6 +131,7 @@ pub fn approved(
         )
       },
     ),
+    pays_no_blocked(self, policy.blocked),
     or {
       net_outflow(self, wallet) <= policy.travel_rule_threshold,
       carries_travel_rule_commitment(self, wallet),
@@ -137,8 +158,11 @@ validator compliance_gate(
 
   withdraw(_redeemer: Data, account: Credential, self: Transaction) {
     expect Script(own_hash) = account
-    let policy =
-      compliance_policy.read(self, settings_policy, settings_token_name)
+    let policy = compliance_policy.read(
+      self,
+      settings_policy,
+      settings_token_name,
+    )
     withdrawal.reference_withdraw(
       self,
       wallet,

@@ -21,6 +21,7 @@ const policy: CompliancePolicy = {
   feeLovelace: 2_000_000n,
   travelRuleThreshold: 20_000_000n,
   institutionId: "cd".repeat(32),
+  blocked: [],
 };
 const deployment: AccountDeployment = {
   policySettings: { seedUtxo: { txHash: ZERO, outputIndex: 0 }, authKeyHash: KEY, applyDelay: 0 },
@@ -55,6 +56,15 @@ describe("precheck mirrors the validator rules", () => {
   it("approves a small payment", () => expect(precheck(policy, 50_000_000, req)).toEqual({ ok: true }));
   it("refuses when paused", () =>
     expect(precheck({ ...policy, paused: true }, 50_000_000, req)).toMatchObject({ reason: "paused" }));
+  it("refuses a blocked recipient", () =>
+    expect(
+      precheck({ ...policy, blocked: ["99".repeat(28)] }, 50_000_000, { ...req, recipientCredential: "99".repeat(28) }),
+    ).toMatchObject({ reason: "recipient_blocked" }));
+  it("round-trips a block list", () => {
+    const p = { ...policy, blocked: ["99".repeat(28), "88".repeat(28)] };
+    const cbor = serializeData(settingsDatumToData({ current: complianceSettingsData(p), next: null, nextApply: null }));
+    expect(decodePolicySettings(cbor).state.policy.blocked).toEqual(p.blocked);
+  });
   it("refuses an unaccredited operator", () =>
     expect(precheck(policy, 50_000_000, { ...req, operatorKeyHash: "ee".repeat(28) })).toMatchObject({
       reason: "operator_not_accredited",
