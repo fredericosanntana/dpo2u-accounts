@@ -13,6 +13,7 @@ import {
   verifyVleiBinding,
   vleiInstitutionId,
 } from "./accounts.js";
+import { auditAccount, auditMarkdown } from "./audit.js";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { operatorApprovalUrl } from "./gamechanger.js";
 import {
@@ -43,6 +44,7 @@ import {
 //                                for the operator to sign and submit
 //   add-operator <address>       institution accredits another operator
 //   block|unblock <address>      institution edits the sanctions block list
+//   audit                        rebuild the audit report from the chain
 //   link-vlei <LEI> <SAID>       institution binds its policy to its vLEI credential
 //   verify-vlei <LEI> <SAID>     anyone checks that binding against the chain
 //   pause | unpause              institution changes the policy
@@ -304,6 +306,20 @@ async function verifyVlei(lei: string, said: string) {
   if (!ok) process.exitCode = 1;
 }
 
+/** Rebuild the account's audit report from the chain (writes audit/<network>-report.{md,json}). */
+async function audit() {
+  const c = await ctx();
+  const a = account(c, await walletFor(c.env, c.provider, "institution"));
+  const { policy } = await a.readPolicy();
+  const entries = await auditAccount(c.provider, a.scripts.walletAddress, policy);
+  const name = deploymentName(c.env);
+  mkdirSync("audit", { recursive: true });
+  writeFileSync(`audit/${name}-report.json`, JSON.stringify({ account: a.scripts.walletAddress, entries }, null, 2) + "\n");
+  const md = auditMarkdown(name, a.scripts.walletAddress, policy, entries);
+  writeFileSync(`audit/${name}-report.md`, md);
+  console.log(md);
+}
+
 async function deposit(amount: string) {
   const c = await ctx();
   const institution = await walletFor(c.env, c.provider, "institution");
@@ -321,6 +337,7 @@ const run: Record<string, () => Promise<void>> = {
   },
   "add-operator": () => addOperator(args[0]!),
   block: () => setBlocked(args[0]!, true),
+  audit,
   "link-vlei": () => linkVlei(args[0]!, args[1]!),
   "verify-vlei": () => verifyVlei(args[0]!, args[1]!),
   unblock: () => setBlocked(args[0]!, false),

@@ -64,6 +64,10 @@ block address: _install
 unblock address: _install
     npx tsx src/cli.ts unblock {{address}}
 
+# Rebuild the account's audit report from the chain (audit/<network>-report.md + .json).
+audit: _install
+    npx tsx src/cli.ts audit
+
 # The institution binds its policy to its LEI + vLEI credential SAID (hash only on chain).
 link-vlei lei said: _install
     npx tsx src/cli.ts link-vlei {{lei}} {{said}}

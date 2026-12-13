@@ -174,6 +174,18 @@ second wallet standing in for GameChanger.
 With a local devnet (`just -f devnet/Justfile dev`), the same commands run on
 it and the institution is funded from the faucet.
 
+## Audit report from the chain
+
+```bash
+just -f off-chain/Justfile audit    # writes off-chain/audit/<network>-report.md and .json
+```
+
+It rebuilds the account's history from the chain alone: every payment (each
+one passed `compliance_gate`), the operator fee paid, and whether a Travel Rule
+commitment was attached, plus the policy in force. This is the evidence an
+institution hands its auditor, and the base of the operator's premium tier.
+The current preprod report: [`off-chain/audit/preprod-report.md`](off-chain/audit/preprod-report.md).
+
 ## Institution identity (vLEI)
 
 The policy's `institution_id` binds the account to the institution's
