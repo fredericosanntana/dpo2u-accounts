@@ -4,6 +4,8 @@ import {
   operatorApprovalUrl,
   type PolicyState,
   precheck,
+  auditAccount,
+  type AuditEntry,
   verifyVleiBinding,
   type Verdict,
 } from "dpo2u-accounts-off-chain";
@@ -204,6 +206,8 @@ export function App() {
 
         <Approvals />
 
+        {account && state && <AuditCard address={account.scripts.walletAddress} policy={state.policy} />}
+
         <section className="card wide">
           <h2>On-chain artifacts (preprod)</h2>
           {s && (
@@ -253,6 +257,64 @@ export function App() {
         Built for the Cardano DevX Hackathon 2026 with cardano-init, IOG contracts-library, Aiken and MeshJS.
       </footer>
     </div>
+  );
+}
+
+function AuditCard({ address, policy }: { address: string; policy: PolicyState["policy"] }) {
+  const [rows, setRows] = useState<AuditEntry[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setRows(await auditAccount(provider, address, policy));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pays = rows?.filter((r) => r.kind === "payment") ?? [];
+  const fees = pays.reduce((a, r) => a + BigInt(r.operatorFeeLovelace), 0n);
+  return (
+    <section className="card wide">
+      <h2>Audit report (rebuilt from the chain)</h2>
+      <p className="muted small">
+        Every payment listed passed compliance_gate on chain; refused payments cannot exist. Same report as{" "}
+        <span className="mono">just -f off-chain/Justfile audit</span>.
+      </p>
+      <button className="button" onClick={run} disabled={busy}>
+        {busy ? "Reading the chain…" : rows ? "Rebuild" : "Build audit report"}
+      </button>
+      {err && <p className="muted small">{err}</p>}
+      {rows && (
+        <>
+          <p>
+            <strong>{pays.length}</strong> payments · <strong>{ada(fees)}</strong> operator fees ·{" "}
+            <strong>{pays.filter((p) => p.travelRuleCommitment).length}</strong> with a Travel Rule commitment
+          </p>
+          <table>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.txHash}>
+                  <td>{r.time.replace("T", " ").slice(0, 16)}</td>
+                  <td>{r.kind}</td>
+                  <td>{ada(BigInt(r.outflowLovelace))}</td>
+                  <td>fee {ada(BigInt(r.operatorFeeLovelace))}</td>
+                  <td>{r.travelRuleCommitment ? "Travel Rule ✓" : "-"}</td>
+                  <td>
+                    <a className="mono" href={explorer("transaction", r.txHash)} target="_blank" rel="noreferrer">
+                      {short(r.txHash, 8)}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
   );
 }
 

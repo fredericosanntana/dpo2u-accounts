@@ -63,7 +63,7 @@ IOG's [contracts-library](https://github.com/input-output-hk/contracts-library)
 - **Frontend** ([`frontend/`](frontend/)): a live dashboard of the preprod account:
   balance, policy, a verdict simulator that runs the validator rules in the
   browser, recent transactions, CIP-30 deposits, and operator approvals through
-  GameChanger Wallet links.
+  GameChanger Wallet links, a vLEI binding check, and the audit report rebuilt from the chain.
 - **Spec** ([`spec/compliance-accounts.md`](spec/compliance-accounts.md)):
   actors, assets, rules, transactions, invariants, threat model.
 
