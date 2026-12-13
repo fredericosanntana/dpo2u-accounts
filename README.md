@@ -81,6 +81,7 @@ The account's full deployment is [`off-chain/deployments/preprod.json`](off-chai
 | Wallet config Settings policy id | [`b46a8f1a2efba4788fe400fc8534ca2e33dd4fb5c4e366626f6c7d6d`](https://preprod.cardanoscan.io/tokenPolicy/b46a8f1a2efba4788fe400fc8534ca2e33dd4fb5c4e366626f6c7d6d) |
 | Accredited operator key hash | `679425c8f0000d27dc80b522afc09a2095335057ee45d3a7f1554e1d` |
 | Agent (only member) key hash | `416b7dd309442917deabd3774b9b8e3316e2beee68b6aedcd1a89b7d` |
+| `institution_id` (vLEI binding, demo LEI) | `df5894fa2624c45fa3466b7ed22c33e093f6652eb1512fce8feef508875ef31f` |
 | Blocked (demo sanctioned) payment credential | `f9d0278b31587a84a3246d19cc267de7f7e6ea78c5cc9880d20aa5f2` |
 
 Transactions:
@@ -94,6 +95,7 @@ Transactions:
 | Agent pays 5 ADA, operator co-signs, 2 ADA fee | [`6cbee11d…c18c`](https://preprod.cardanoscan.io/transaction/6cbee11d58c5bbc82ca937e0feaafd601cafe9b01dd701027af1d6373ecfc18c) |
 | Agent pays 30 ADA with a Travel Rule commitment | [`956f2231…a67e`](https://preprod.cardanoscan.io/transaction/956f223151799b7293c5e8f25edb098952f1bcf2460b99e4af0b384fee29a67e) |
 | Institution proposes blocking a sanctioned address | [`6f93dcbb…3c7a`](https://preprod.cardanoscan.io/transaction/6f93dcbb04a089dc65b0344ef20f292da5526f3f547e332dadddd91ae1653c7a) |
+| Institution binds its policy to its (demo) vLEI | [`d256e429…a9c0`](https://preprod.cardanoscan.io/transaction/d256e429006d781bd8b2400ac533908dd3a680442bee5e09e9f017643255a9c0) / [`d01ce164…5aa6`](https://preprod.cardanoscan.io/transaction/d01ce16479cc2c614ea18046c8c70e9530e0c022244fe0c8aa3aeb7598545aa6) |
 | Institution applies the new policy | [`99c583d2…3f9b`](https://preprod.cardanoscan.io/transaction/99c583d2c9e764efaf09cf163e7827046de85ba1539974a7a0fbf2913e353f9b) |
 
 Refused on preprod by script evaluation (no transaction can exist): 5 ADA to
@@ -172,6 +174,28 @@ second wallet standing in for GameChanger.
 With a local devnet (`just -f devnet/Justfile dev`), the same commands run on
 it and the institution is funded from the faucet.
 
+## Institution identity (vLEI)
+
+The policy's `institution_id` binds the account to the institution's
+vLEI (GLEIF's verifiable LEI):
+`sha256("dpo2u/vlei/v1|" + LEI + "|" + vLEI credential SAID)`. Only the hash is
+on chain. A counterparty or auditor who is shown the LEI and the credential can
+recompute it:
+
+```bash
+just -f off-chain/Justfile link-vlei <LEI> <credential-SAID>     # institution (propose + apply)
+just -f off-chain/Justfile verify-vlei <LEI> <credential-SAID>   # anyone: MATCH / NO MATCH
+```
+
+The dashboard has the same check ("Verify vLEI binding" under the policy). The
+preprod demo uses a **fictitious** LEI with valid ISO 17442 check digits
+(`984500DPO2UDEMO00115`) and a demo credential SAID
+(`EGiXnju0kekmbxefvkgd6lqyk0DcE4Tl6zdj67V_7Xlg`). What this proves: the account
+is bound to that LEI and credential. What it does not prove on its own: that the
+credential is valid; that check (KERI signatures, issuer chain up to GLEIF) runs
+off chain, and doing it through the Cardano Foundation's Veridian is on the
+roadmap.
+
 ## Security model
 
 See also [`SECURITY.md`](SECURITY.md): every on-chain check mapped to the tests that prove it.
@@ -208,7 +232,7 @@ during the hackathon**, starting from the cardano-init scaffold in the first
 commit. No code was imported from DPO2U's other projects. Cardano-specific
 pieces come from IOG's contracts-library, used unchanged as dependencies.
 
-Roadmap: per-period budgets, vLEI verification of the institution through the Cardano Foundation's Veridian,
+Roadmap: per-period budgets, full vLEI credential verification (KERI/ACDC) through the Cardano Foundation's Veridian,
 and signed verdicts from privacy-preserving compliance checks.
 
 ## Repository layout

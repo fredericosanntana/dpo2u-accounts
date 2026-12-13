@@ -4,6 +4,7 @@ import {
   operatorApprovalUrl,
   type PolicyState,
   precheck,
+  verifyVleiBinding,
   type Verdict,
 } from "dpo2u-accounts-off-chain";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -162,6 +163,7 @@ export function App() {
               <dt>Institution id (hash)</dt>
               <dd>
                 <Copy value={state.policy.institutionId} />
+                <VleiCheck institutionId={state.policy.institutionId} policy={state.policy} />
               </dd>
               {state.pending && (
                 <>
@@ -251,6 +253,37 @@ export function App() {
         Built for the Cardano DevX Hackathon 2026 with cardano-init, IOG contracts-library, Aiken and MeshJS.
       </footer>
     </div>
+  );
+}
+
+// Fictitious demo LEI (valid ISO 17442 check digits) and demo vLEI credential SAID.
+const DEMO_LEI = "984500DPO2UDEMO00115";
+const DEMO_SAID = "EGiXnju0kekmbxefvkgd6lqyk0DcE4Tl6zdj67V_7Xlg";
+
+function VleiCheck({ policy }: { institutionId: string; policy: PolicyState["policy"] }) {
+  const [lei, setLei] = useState(DEMO_LEI);
+  const [said, setSaid] = useState(DEMO_SAID);
+  const ok = verifyVleiBinding(policy, lei.trim(), said.trim());
+  return (
+    <details className="small">
+      <summary>Verify vLEI binding</summary>
+      <label>
+        LEI
+        <input value={lei} onChange={(e) => setLei(e.target.value)} />
+      </label>
+      <label>
+        vLEI credential SAID
+        <input value={said} onChange={(e) => setSaid(e.target.value)} />
+      </label>
+      <div className={`verdict ${ok ? "good" : "bad"}`}>
+        <strong>{ok ? "Match" : "No match"}</strong>
+        <span>
+          {ok
+            ? "The on-chain policy commits to this LEI and vLEI credential (hash only)."
+            : "institution_id is not the hash of this LEI + credential."}
+        </span>
+      </div>
+    </details>
   );
 }
 

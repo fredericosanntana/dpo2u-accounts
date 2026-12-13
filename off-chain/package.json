@@ -1,7 +1,7 @@
 {
   "name": "dpo2u-accounts-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain bindings for DPO2U Accounts (smart wallet + compliance operator) — importable as a library",
+  "description": "Off-chain bindings for DPO2U Accounts (smart wallet + compliance operator) \u2014 importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -37,7 +37,8 @@
     "@contracts-library/meshjs": "0.2.0",
     "@gamechanger-finance/gc": "^1.2.6",
     "@meshsdk/core": "2.0.1",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "@noble/hashes": "1.8.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

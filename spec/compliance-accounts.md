@@ -52,7 +52,7 @@ Settings datum's `current` field.
 | `operators` | List<Operator { key_hash }> | Accredited operators. Removing one revokes its power at once (after the apply delay). |
 | `fee_lovelace` | Int | Protocol fee each approved spend pays to the co-signing operator. |
 | `travel_rule_threshold` | Int | Net outflow (lovelace) above which a Travel Rule commitment is required. |
-| `institution_id` | ByteArray | Hash of the business's identifier (e.g. its vLEI). Never the identifier itself. |
+| `institution_id` | ByteArray | Hash of the business's identifier. With vLEI: `sha256("dpo2u/vlei/v1|" + LEI + "|" + credential SAID)`, so anyone holding the LEI and the vLEI credential's SAID can check the binding; the credential itself is verified off-chain (KERI/ACDC). Never the identifier itself. |
 | `blocked` | List<ByteArray> | Payment credential hashes (key or script, 28 bytes) the account must never pay, e.g. addresses on a public sanctions list. Only public chain addresses, never customer data. |
 
 ## Validator: `compliance_gate` (withdraw-0 spender)
@@ -89,6 +89,9 @@ when the script leaves the wallet.
 
 - **Launch policy**: library Settings `launch` with the initial policy.
 - **Change policy**: Settings `propose`, then `apply` after the delay.
+- **Bind vLEI identity**: a policy change that sets `institution_id` to the
+  vLEI binding hash above (`link-vlei`); `verify-vlei` recomputes it from the
+  LEI and SAID and compares it with the chain.
 - **Create account**: library `walletMint` with
   `spenders = [compliance_gate: 0, lovelace_spending_limit: 0]`; both scripts
   are registered in the same transaction.

@@ -10,6 +10,8 @@ import {
   keyHashOf,
   paymentCredentialOf,
   precheck,
+  verifyVleiBinding,
+  vleiInstitutionId,
 } from "./accounts.js";
 import { hasBundledBlueprint } from "./blueprint.js";
 import { operatorApprovalUrl } from "./gamechanger.js";
@@ -41,6 +43,8 @@ import {
 //                                for the operator to sign and submit
 //   add-operator <address>       institution accredits another operator
 //   block|unblock <address>      institution edits the sanctions block list
+//   link-vlei <LEI> <SAID>       institution binds its policy to its vLEI credential
+//   verify-vlei <LEI> <SAID>     anyone checks that binding against the chain
 //   pause | unpause              institution changes the policy
 
 const ADA = 1_000_000n;
@@ -273,6 +277,33 @@ async function setBlocked(address: string, block: boolean) {
   await send(c.provider, await a.applyPolicy(), [institution], "apply");
 }
 
+/** The institution binds its policy to its LEI + vLEI credential (propose + apply). */
+async function linkVlei(lei: string, said: string) {
+  const c = await ctx();
+  const institution = await walletFor(c.env, c.provider, "institution");
+  const a = account(c, institution);
+  const { policy } = await a.readPolicy();
+  const institutionId = vleiInstitutionId(lei, said);
+  if (policy.institutionId === institutionId) {
+    console.log("Already bound to this LEI and credential.");
+    return;
+  }
+  const proposal = await a.proposePolicy({ ...policy, institutionId });
+  await send(c.provider, proposal.built, [institution], `propose institution_id ${institutionId}`);
+  await waitUntil(c.provider, proposal.applyAfter);
+  await send(c.provider, await a.applyPolicy(), [institution], "apply");
+}
+
+/** Anyone: does the on-chain policy commit to this LEI + vLEI credential? */
+async function verifyVlei(lei: string, said: string) {
+  const c = await ctx();
+  const { policy } = await account(c, await walletFor(c.env, c.provider, "institution")).readPolicy();
+  const ok = verifyVleiBinding(policy, lei, said);
+  console.log(`institution_id on chain: ${policy.institutionId}`);
+  console.log(ok ? `MATCH: the account's policy is bound to LEI ${lei} (vLEI credential ${said})` : "NO MATCH");
+  if (!ok) process.exitCode = 1;
+}
+
 async function deposit(amount: string) {
   const c = await ctx();
   const institution = await walletFor(c.env, c.provider, "institution");
@@ -290,6 +321,8 @@ const run: Record<string, () => Promise<void>> = {
   },
   "add-operator": () => addOperator(args[0]!),
   block: () => setBlocked(args[0]!, true),
+  "link-vlei": () => linkVlei(args[0]!, args[1]!),
+  "verify-vlei": () => verifyVlei(args[0]!, args[1]!),
   unblock: () => setBlocked(args[0]!, false),
   "fund-agent": async () => {
     const c = await ctx();

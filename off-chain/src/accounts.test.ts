@@ -9,6 +9,9 @@ import {
   type CompliancePolicy,
   decodePolicySettings,
   precheck,
+  isValidLei,
+  verifyVleiBinding,
+  vleiInstitutionId,
 } from "./accounts.js";
 import { hasBundledBlueprint } from "./blueprint.js";
 
@@ -91,4 +94,21 @@ describe.skipIf(!hasBundledBlueprint())("account scripts", () => {
     const other = accountScripts({ ...deployment, wallet: { ...deployment.wallet, seedUtxo: { txHash: ZERO, outputIndex: 9 } } }, 0);
     expect(other.gateHash).not.toBe(accountScripts(deployment, 0).gateHash);
   });
+});
+
+describe("vLEI binding", () => {
+  const LEI = "984500DPO2UDEMO00115"; // fictitious demo LEI with valid check digits
+  const SAID = "EGiXnju0kekmbxefvkgd6lqyk0DcE4Tl6zdj67V_7Xlg"; // demo credential digest
+  it("checks LEI check digits", () => {
+    expect(isValidLei(LEI)).toBe(true);
+    expect(isValidLei("984500DPO2UDEMO00116")).toBe(false);
+  });
+  it("binds and verifies", () => {
+    const p = { ...policy, institutionId: vleiInstitutionId(LEI, SAID) };
+    expect(p.institutionId).toMatch(/^[0-9a-f]{64}$/);
+    expect(verifyVleiBinding(p, LEI, SAID)).toBe(true);
+    expect(verifyVleiBinding(p, LEI, "E" + SAID.slice(1, -1) + "A")).toBe(false);
+    expect(verifyVleiBinding(policy, LEI, SAID)).toBe(false);
+  });
+  it("rejects a malformed SAID", () => expect(() => vleiInstitutionId(LEI, "nope")).toThrow());
 });

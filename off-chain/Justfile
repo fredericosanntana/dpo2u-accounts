@@ -64,6 +64,14 @@ block address: _install
 unblock address: _install
     npx tsx src/cli.ts unblock {{address}}
 
+# The institution binds its policy to its LEI + vLEI credential SAID (hash only on chain).
+link-vlei lei said: _install
+    npx tsx src/cli.ts link-vlei {{lei}} {{said}}
+
+# Anyone checks that the on-chain policy commits to this LEI + credential.
+verify-vlei lei said: _install
+    npx tsx src/cli.ts verify-vlei {{lei}} {{said}}
+
 # The institution pauses / unpauses the compliance policy (propose + apply).
 pause: _install
     npx tsx src/cli.ts pause

@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex } from "@noble/hashes/utils";
 import {
   applyParamsToScript,
   type Asset,
@@ -584,5 +586,38 @@ export class Account {
       applyAuth: { kind: "key", hash: this.deployment.policySettings.authKeyHash },
     });
     return this.builder.build(parts, { payer: this.input.wallet });
+  }
+}
+
+// --------------------------------------------------------------------- vLEI
+
+/** ISO 17442 check: 20 characters, the last two are mod-97 check digits. */
+export function isValidLei(lei: string): boolean {
+  if (!/^[0-9A-Z]{18}[0-9]{2}$/.test(lei)) return false;
+  const digits = lei.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let r = 0;
+  for (const d of digits) r = (r * 10 + Number(d)) % 97;
+  return r === 1;
+}
+
+/**
+ * The policy's `institution_id` for an institution identified by its LEI and
+ * the SAID of its vLEI credential (KERI/ACDC). Only this hash goes on chain;
+ * anyone holding the LEI and the SAID can recompute it. Verifying the vLEI
+ * credential itself (signatures, issuer chain to GLEIF) is done off chain.
+ */
+export function vleiInstitutionId(lei: string, credentialSaid: string): string {
+  if (!isValidLei(lei)) throw new Error(`${lei} is not a valid LEI (ISO 17442)`);
+  if (!/^E[A-Za-z0-9_-]{43}$/.test(credentialSaid))
+    throw new Error("credential SAID must be a 44-character CESR digest starting with E");
+  return bytesToHex(sha256(new TextEncoder().encode(`dpo2u/vlei/v1|${lei}|${credentialSaid}`)));
+}
+
+/** Whether `policy.institutionId` commits to this LEI and vLEI credential. */
+export function verifyVleiBinding(policy: CompliancePolicy, lei: string, credentialSaid: string): boolean {
+  try {
+    return vleiInstitutionId(lei, credentialSaid) === policy.institutionId;
+  } catch {
+    return false;
   }
 }
