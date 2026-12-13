@@ -123,6 +123,11 @@ preprod: `VITE_DEMETER_URL` + `VITE_DEMETER_API_KEY`) or a Blockfrost project
 id (`VITE_BLOCKFROST_PROJECT_ID`). The first run creates `frontend/.env` from
 the example for you.
 
+Hosted copy (same build, branch `gh-pages`):
+https://fredericosanntana.github.io/dpo2u-accounts/ . It ships no key: paste a
+Blockfrost preprod project id or a Demeter key, which stays in your browser's
+localStorage.
+
 ### What the tests cover
 
 - **Aiken** ([`compliance_gate.test.ak`](on-chain/validators/compliance_gate.test.ak)):
