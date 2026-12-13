@@ -52,3 +52,6 @@ footer { margin-top: 28px; text-align: center; }
 a.button { background: var(--ink); color: white; border-radius: 8px; padding: 8px 12px; font-weight: 600; text-decoration: none; white-space: nowrap; font-size: 14px; }
 label textarea { display: block; margin-top: 4px; width: 100%; padding: 8px; border: 1px solid #d8cbb9; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
 .txs li .small { flex: 1; }
+details input { display: block; width: 100%; box-sizing: border-box; margin: 2px 0 6px; padding: 6px; border: 1px solid #d8cbb9; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
+details summary { cursor: pointer; color: var(--accent, #c85c3b); }
+dd { min-width: 0; overflow-wrap: anywhere; }
