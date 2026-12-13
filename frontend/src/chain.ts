@@ -7,9 +7,13 @@ export const NETWORK = "preprod" as const;
 export const DEPLOYMENT = deployment as AccountDeployment;
 
 const env = import.meta.env;
-const demeterUrl = (env.VITE_DEMETER_URL ?? "").replace(/\/+$/, "");
-const demeterKey = env.VITE_DEMETER_API_KEY ?? "";
-const blockfrostId = env.VITE_BLOCKFROST_PROJECT_ID ?? "";
+// A hosted build ships no key: the visitor pastes their own, kept only in this browser.
+export const STORED_KEY = "dpo2u.providerKey";
+const stored = typeof localStorage === "undefined" ? "" : (localStorage.getItem(STORED_KEY) ?? "").trim();
+const DEFAULT_DEMETER = "https://cardano-preprod.blockfrost-m1.dmtr.host";
+const demeterUrl = (env.VITE_DEMETER_URL || DEFAULT_DEMETER).replace(/\/+$/, "");
+const demeterKey = env.VITE_DEMETER_API_KEY || (stored.startsWith("preprod") ? "" : stored);
+const blockfrostId = env.VITE_BLOCKFROST_PROJECT_ID || (stored.startsWith("preprod") ? stored : "");
 
 export const providerConfigured = Boolean(blockfrostId || (demeterUrl && demeterKey));
 

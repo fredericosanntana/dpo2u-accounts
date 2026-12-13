@@ -11,7 +11,7 @@ import {
 } from "dpo2u-accounts-off-chain";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ada, DEPLOYMENT, explorer, NETWORK, provider, providerConfigured, readAccount } from "./chain";
+import { ada, DEPLOYMENT, explorer, NETWORK, provider, providerConfigured, readAccount, STORED_KEY } from "./chain";
 
 type Tx = { tx_hash: string; block_time: number };
 
@@ -114,6 +114,7 @@ export function App() {
         <div className="card warn">
           No provider key. Copy <code>frontend/.env.example</code> to <code>frontend/.env</code> and set a Demeter port
           (<code>VITE_DEMETER_URL</code> + <code>VITE_DEMETER_API_KEY</code>) or <code>VITE_BLOCKFROST_PROJECT_ID</code>.
+          <KeyForm />
         </div>
       )}
       {error && <div className="card warn">Chain read failed: {error}</div>}
@@ -511,5 +512,28 @@ function Approvals() {
       </div>
       {error && <p className="small" style={{ color: "var(--bad)" }}>{error}</p>}
     </section>
+  );
+}
+
+/** Hosted build: the visitor pastes a Blockfrost preprod project id or a Demeter key; it stays in localStorage. */
+function KeyForm() {
+  const [key, setKey] = useState("");
+  return (
+    <form
+      className="keyform"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!key.trim()) return;
+        localStorage.setItem(STORED_KEY, key.trim());
+        location.reload();
+      }}
+    >
+      <p>
+        On the hosted page, paste a Blockfrost <b>preprod</b> project id (<code>preprod…</code>, free at blockfrost.io)
+        or a Demeter Blockfrost-preprod key. It stays in this browser only.
+      </p>
+      <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="preprod... or dmtr key" />
+      <button type="submit">Read the chain</button>
+    </form>
   );
 }

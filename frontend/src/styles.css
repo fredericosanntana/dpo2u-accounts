@@ -55,3 +55,6 @@ label textarea { display: block; margin-top: 4px; width: 100%; padding: 8px; bor
 details input { display: block; width: 100%; box-sizing: border-box; margin: 2px 0 6px; padding: 6px; border: 1px solid #d8cbb9; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
 details summary { cursor: pointer; color: var(--accent, #c85c3b); }
 dd { min-width: 0; overflow-wrap: anywhere; }
+.keyform { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.keyform p { width: 100%; margin: 0; }
+.keyform input { flex: 1; min-width: 220px; padding: 6px 8px; }

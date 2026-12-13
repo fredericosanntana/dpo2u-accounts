@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react(), wasm(), nodePolyfills()],
   // The off-chain package is linked from ../off-chain: use this app's copies.
   resolve: { dedupe: ["@meshsdk/core", "@contracts-library/meshjs", "@gamechanger-finance/gc", "buffer"] },
+  base: "./",
   server: { port: 5173, fs: { allow: [".."] } },
   // @harmoniclabs/cbor has circular CommonJS requires: keep them lazy.
   build: { target: "esnext", commonjsOptions: { strictRequires: true } },
