@@ -262,7 +262,7 @@ dpo2u-accounts/
 ├── devnet/       Yaci DevKit lifecycle for just test
 ├── blueprint/    CIP-57 plutus.json (build output)
 ├── spec/         Protocol specification
-└── docs/         Screenshots and the pitch (docs/pitch.pdf)
+└── docs/         Screenshots and the pitch (DPO2U-Accounts-pitch.pdf)
 ```
 
 The contracts-library is pre-release and not audited; neither is this project.
